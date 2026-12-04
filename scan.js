@@ -364,12 +364,84 @@ function trStart(){
  trSt('بحمّل قارئ النص (مرة واحدة)...');
  trTick();clearInterval(trTimer);trTimer=setInterval(trTick,1500);
 }
+
+/* ---------- document scan mode (PDF / Word / Excel) ---------- */
+let docPages=[];
+async function ensureDoc(){
+ if(!window.LQDOC){try{await load('doc.js')}catch(e){return null}}
+ return window.LQDOC||null
+}
+function docRender(){
+ const thumbs=docPages.map((p,i)=>'<img data-i="'+i+'" src="'+p.thumb+'" style="width:54px;height:54px;object-fit:cover;border-radius:8px;margin:3px;border:1px solid #ffffff33">').join('');
+ show('<b>مستند · '+docPages.length+' صفحة</b><div class="k">صوّر كل صفحة وهي مسطّحة، والنص في نص الصورة. اضغط على صورة صغيرة عشان تشيلها.</div><div style="display:flex;flex-wrap:wrap;margin:6px 0">'+(thumbs||'<span class="k">لسه مفيش صفحات</span>')+'</div><div class="row" id="drow"></div><div id="dx"></div>');
+ const row=$('drow');
+ const add=(t,fn,g)=>{const b=document.createElement('button');if(g)b.className='g';b.textContent=t;b.onclick=fn;row.appendChild(b)};
+ add('📸 صوّر صفحة',()=>docCapture());
+ if(docPages.length){
+  add('PDF',()=>docExport('pdf'));
+  add('Word',()=>docExport('docx'));
+  add('Excel',()=>docExport('xlsx'));
+  add('مسح الكل',()=>{docPages=[];docRender()},true);
+ }
+ add('إغلاق',()=>card.classList.remove('show'),true);
+ card.querySelectorAll('img[data-i]').forEach(im=>{im.onclick=()=>{docPages.splice(+im.getAttribute('data-i'),1);docRender()}});
+}
+function docCapture(){
+ const v=L.S.video;
+ if(!v||!v.videoWidth){show('<div class="tr">الكاميرا لسه مش جاهزة.</div>');return}
+ const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);
+ const t=document.createElement('canvas');t.width=120;t.height=Math.max(1,Math.round(120*c.height/c.width));
+ t.getContext('2d').drawImage(c,0,0,t.width,t.height);
+ docPages.push({canvas:c,thumb:t.toDataURL('image/jpeg',.6)});
+ docRender();
+}
+async function saveFile(blob,name){
+ window.__lqLastBlob=blob;
+ try{
+  if(navigator.canShare&&typeof File!=='undefined'){
+   const f=new File([blob],name,{type:blob.type||'application/octet-stream'});
+   if(navigator.canShare({files:[f]})){await navigator.share({files:[f]});return 'share'}
+  }
+ }catch(e){}
+ const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=name;a.style.display='none';
+ document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(u);a.remove()},8000);
+ return 'download';
+}
+async function docExport(kind){
+ const D=await ensureDoc();
+ if(!D){$('dx').innerHTML='<div class="tr">محرك التصدير محتاج إنترنت أول مرة.</div>';return}
+ $('dx').innerHTML='<div class="tr">بجهّز الملف... (القراءة ممكن تاخد شوية)</div>';
+ const ts=new Date().toISOString().slice(0,10);
+ try{
+  if(kind==='pdf'){
+   const pages=[];
+   for(const p of docPages){
+    const blob=await new Promise(r=>p.canvas.toBlob(r,'image/jpeg',.85));
+    pages.push({w:p.canvas.width,h:p.canvas.height,bytes:new Uint8Array(await blob.arrayBuffer())});
+   }
+   await saveFile(D.pdfFromJpegs(pages),'laqta-'+ts+'.pdf');
+  }else{
+   const lines=[];let ar=0;
+   for(const p of docPages){
+    const base=prep(p.canvas,1600);if(!base)continue;
+    const a=skewAngle(base,18,2);
+    const ls=await ocrLines(deskew(base,a),'eng+ara',56);
+    for(const l of ls){lines.push(l.t);if(scriptOf(l.t)==='ar')ar++}
+   }
+   if(!lines.length){$('dx').innerHTML='<div class="tr">مقدرتش أقرا نص في الصفحات. جرّب تصوّر أقرب للنص.</div>';return}
+   if(kind==='docx')await saveFile(D.docxFromLines(lines,ar>lines.length/2),'laqta-'+ts+'.docx');
+   else await saveFile(D.xlsxFromRows(lines.map(t=>t.split(/\s{2,}|\t+/).filter(Boolean))),'laqta-'+ts+'.xlsx');
+  }
+  $('dx').innerHTML='<div class="tr">تم تجهيز الملف.</div>';
+ }catch(e){$('dx').innerHTML='<div class="tr">حصلت مشكلة في التصدير: '+esc(String(e&&e.message||e))+'</div>'}
+}
 const bar=document.querySelector('.top');
 function mk(t,fn){const b=document.createElement('button');b.className='pill';b.textContent=t;b.style.display='none';b.onclick=fn;$('modes').appendChild(b);return b}
 const bWhat=mk('ما هذا؟',()=>whatIs());const bTxt=mk('اقرأ نص',()=>readText());
+const bDoc=mk('مستند',()=>{docRender()});
 const bTr=mk('ترجم مباشر',()=>{if(trOn)trStop();else trStart()});
 $('tdir').onclick=()=>{trDir=trDir==='en2ar'?'ar2en':'en2ar';$('tdir').textContent=trDir==='en2ar'?'إنجليزي ← عربي':'عربي ← إنجليزي';trLastText='';trLastParts=null;trTick()};
 $('tstop').onclick=()=>trStop();
-btn.onclick=()=>{on=!on;btn.classList.toggle('on',on);bWhat.style.display=bTxt.style.display=bTr.style.display=on?'':'none';last='';if(on){ensureDetector();timer=setInterval(tick,700);show('<div class="tr">وجّه الكاميرا على QR أو باركود، أو اضغط "ما هذا؟" / "اقرأ نص".</div>')}else{clearInterval(timer);card.classList.remove('show');trStop()}};
-window.LS={classify,lookup,translate,readCodes,tick,ensureDetector,trStart,trStop,trTick,gtx,ocrLines,prep,skewAngle,deskew,junk,scriptOf};
+btn.onclick=()=>{on=!on;btn.classList.toggle('on',on);bWhat.style.display=bTxt.style.display=bTr.style.display=bDoc.style.display=on?'':'none';last='';if(on){ensureDetector();timer=setInterval(tick,700);show('<div class="tr">وجّه الكاميرا على QR أو باركود، أو اضغط "ما هذا؟" / "اقرأ نص".</div>')}else{clearInterval(timer);card.classList.remove('show');trStop()}};
+window.LS={docCapture,docExport,docRender,classify,lookup,translate,readCodes,tick,ensureDetector,trStart,trStop,trTick,gtx,ocrLines,prep,skewAngle,deskew,junk,scriptOf};
 })();

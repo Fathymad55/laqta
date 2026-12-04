@@ -127,11 +127,28 @@ async function openDbs(code){
 const SKIP=/barcodelookup|upcitemdb|go-upc|isbndb|17track|ordertracker|gs1\.|duckduckgo|bing\.com|google\.|youtube|facebook|tiktok|wikipedia/i;
 function cleanTitle(t){return String(t||'').replace(/^\s*سعر\s+/,'').replace(/\s+price\s*$/i,'').replace(/\s*[|\-–—]\s*(Price|Prices|سعر|Drugex|Dawaa|Egypt|مصر).*$/i,'').replace(/\s*\|.*$/,'').replace(/\s+/g,' ').trim()}
 async function webLookup(code){
- const J=u=>fetchJ('https://r.jina.ai/'+u,13000,{Accept:'application/json'});
+ const deadline=new Promise(r=>setTimeout(()=>r(null),14000));
+ return Promise.race([webLookupInner(code),deadline]);
+}
+async function webLookupInner(code){
+ const J=(u,ms)=>fetchJ('https://r.jina.ai/'+u,ms||9000,{Accept:'application/json'});
  const re=new RegExp('(^|\\D)'+code+'(\\D|$)');
- const search=q=>J('https://duckduckgo.com/html/?q='+encodeURIComponent(q)).then(sr=>{const md=(sr&&sr.data&&sr.data.content)||'';const o=[];for(const m of md.matchAll(/^## \[([^\]]+)\]\((https:\/\/duckduckgo\.com\/l\/\?uddg=([^&)]+)[^)]*)\)/gm)){let u='';try{u=decodeURIComponent(m[3])}catch(e){}if(u&&!SKIP.test(u))o.push({title:m[1],url:u})}return o}).catch(()=>[]);
- const lists=await Promise.all([search(code),search('barcode '+code)]);
- const cands=[];for(const l of lists)for(const c of l)if(!cands.some(x=>x.url===c.url))cands.push(c);
+ const BAD=/duckduckgo\.com|brave\.com|bing\.com|r\.jina\.ai|google\.|youtube|facebook|tiktok|pinterest|amazon\.|ebay\./i;
+ const parse=md=>{const o=[];for(const m of String(md||'').matchAll(/\[([^\]\n]{3,140})\]\((https?:\/\/[^)\s]+)\)/g)){
+   let u=m[2];const mm=u.match(/[?&]uddg=([^&]+)/);if(mm){try{u=decodeURIComponent(mm[1])}catch(e){}}
+   if(!u||SKIP.test(u)||BAD.test(u))continue;
+   o.push({title:m[1],url:u});
+  }return o};
+ const ENG=[
+  q=>'https://lite.duckduckgo.com/lite/?q='+encodeURIComponent(q),
+  q=>'https://search.brave.com/search?q='+encodeURIComponent(q),
+  q=>'https://html.duckduckgo.com/html/?q='+encodeURIComponent(q)
+ ];
+ const run=u=>J(u).then(sr=>parse(sr&&sr.data&&sr.data.content)).catch(()=>[]);
+ const grab=async(i1,i2)=>{const l=await Promise.all([run(ENG[i1](code)),run(ENG[i2]('barcode '+code))]);const o=[];for(const x of l)for(const c of x)if(!o.some(y=>y.url===c.url))o.push(c);return o};
+ let cands=await grab(0,1);
+ if(!cands.length)cands=await grab(2,0);
+ if(!cands.length)cands=await grab(1,2);
  if(!cands.length)return null;
  const check=c=>J(c.url).then(r=>{const d=r&&r.data;if(!d)throw 0;const txt=String(d.content||'')+' '+String(d.title||'');if(!re.test(txt))throw 0;
   const man=(txt.match(/(?:Manufacturer|الشركة المصنعة|المصنع)[:\s]+([^\n|]{2,40})/i)||[])[1];

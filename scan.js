@@ -15,6 +15,77 @@ const card=document.createElement('div');card.id='sc';document.body.appendChild(
 const btn=document.createElement('button');btn.className='pill';btn.id='scanBtn';btn.textContent='🔍';
 document.body.appendChild(btn);btn.style.cssText='position:fixed;right:18px;bottom:calc(env(safe-area-inset-bottom) + 94px);z-index:7;width:auto;padding:9px 14px;font-size:13px';
 const AR=/[\u0600-\u06FF]/;
+const LATc=/[A-Za-z]/g;
+function scriptOf(t){const a=(String(t).match(/[\u0600-\u06FF]/g)||[]).length,l=(String(t).match(LATc)||[]).length;if(!a&&!l)return'none';return a>=l?'ar':'en'}
+function isArabicText(t){return scriptOf(t)==='ar'}
+function junk(t){
+ const s=String(t||'').replace(/\s+/g,' ').trim();if(s.length<2)return true;
+ const letters=(s.match(/[A-Za-z\u0600-\u06FF]/g)||[]).length;
+ if(letters<3)return true;
+ const dens=s.replace(/\s/g,'');
+ if(!dens.length||letters/dens.length<0.55)return true;
+ const words=s.split(' ').filter(w=>/[A-Za-z\u0600-\u06FF]{2,}/.test(w));
+ if(!words.length)return true;
+ if(words.length<2&&!/[A-Za-z\u0600-\u06FF]{4,}/.test(s))return true;
+ return false;
+}
+function prep(src,maxW){
+ const w=(src&&(src.videoWidth||src.width))||0,h=(src&&(src.videoHeight||src.height))||0;
+ if(!w||!h)return null;
+ const sc=Math.min(1,(maxW||1400)/Math.max(w,h));
+ const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*sc));c.height=Math.max(1,Math.round(h*sc));
+ const x=c.getContext('2d',{willReadFrequently:true});
+ try{x.filter='grayscale(1) contrast(1.45) brightness(1.04)'}catch(e){}
+ x.drawImage(src,0,0,c.width,c.height);x.filter='none';
+ return c;
+}
+
+function skewAngle(src,maxDeg,step){
+ if(!src)return 0;
+ const md=maxDeg||18,st=step||2;
+ const W=300,H=Math.max(1,Math.round(300*(src.height/src.width)));
+ const c=document.createElement('canvas');c.width=W;c.height=H;
+ const x=c.getContext('2d',{willReadFrequently:true});
+ const s=1.28*Math.max(W/src.width,H/src.height);
+ let best=0,bestV=-1;
+ const g=new Float64Array(H);
+ for(let a=-md;a<=md;a+=st){
+  x.setTransform(1,0,0,1,0,0);x.fillStyle='#fff';x.fillRect(0,0,W,H);
+  x.translate(W/2,H/2);x.rotate(a*Math.PI/180);
+  x.drawImage(src,-src.width*s/2,-src.height*s/2,src.width*s,src.height*s);
+  x.setTransform(1,0,0,1,0,0);
+  const d=x.getImageData(0,0,W,H).data;
+  g.fill(0);let tot=0;
+  for(let y=4;y<H-3;y++){
+   let sum=0;const off=y*W*4,pof=(y-1)*W*4;
+   for(let px=0;px<W;px++){
+    const o=off+px*4,o2=pof+px*4;
+    const l=d[o]*.299+d[o+1]*.587+d[o+2]*.114;
+    const l2=d[o2]*.299+d[o2+1]*.587+d[o2+2]*.114;
+    if(l>238&&l2>238)continue;
+    const gd=l-l2;sum+=gd<0?-gd:gd;
+   }
+   g[y]=sum;tot+=sum;
+  }
+  if(tot<=0)continue;
+  const mean=tot/H;let v=0;
+  for(let y=1;y<H;y++){const dd=g[y]-mean;v+=dd*dd}
+  v/=(tot*tot/(H*H)+1e-6);
+  if(v>bestV){bestV=v;best=a}
+ }
+ return best;
+}
+function deskew(src,deg){
+ if(!deg||!src)return src;
+ const c=document.createElement('canvas');c.width=src.width;c.height=src.height;
+ const x=c.getContext('2d',{willReadFrequently:true});
+ x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
+ x.translate(c.width/2,c.height/2);x.rotate(deg*Math.PI/180);
+ x.drawImage(src,-src.width/2,-src.height/2);
+ return c;
+}
+function scoreLines(l){if(!l||!l.length)return 0;return l.reduce((a,o)=>a+(o.c||0)*(o.t.length>3?1:.4),0)}
+
 const COCO={person:'شخص',bicycle:'عجلة',car:'سيارة',motorcycle:'موتوسيكل',airplane:'طيارة',bus:'أوتوبيس',train:'قطر',truck:'عربية نقل',boat:'مركب','traffic light':'إشارة مرور','fire hydrant':'حنفية حريق','stop sign':'علامة قف','parking meter':'عداد انتظار',bench:'دكة',bird:'طائر',cat:'قطة',dog:'كلب',horse:'حصان',sheep:'خروف',cow:'بقرة',elephant:'فيل',bear:'دب',zebra:'حمار وحشي',giraffe:'زرافة',backpack:'شنطة ضهر',umbrella:'شمسية',handbag:'شنطة يد',tie:'كرافتة',suitcase:'شنطة سفر',frisbee:'فريسبي',skis:'زلاجات',snowboard:'لوح تزلج',sports_ball:'كرة','sports ball':'كرة',kite:'طيارة ورق','baseball bat':'مضرب بيسبول','baseball glove':'قفاز بيسبول',skateboard:'سكيت',surfboard:'لوح ركمجة','tennis racket':'مضرب تنس',bottle:'زجاجة','wine glass':'كوب نبيذ',cup:'كوب',fork:'شوكة',knife:'سكينة',spoon:'معلقة',bowl:'طبق عميق',banana:'موز',apple:'تفاحة',sandwich:'ساندوتش',orange:'برتقالة',broccoli:'بروكلي',carrot:'جزر','hot dog':'هوت دوج',pizza:'بيتزا',donut:'دونات',cake:'تورتة',chair:'كرسي',couch:'كنبة','potted plant':'نبات في أصيص',bed:'سرير','dining table':'سفرة',toilet:'تواليت',tv:'تليفزيون',laptop:'لاب توب',mouse:'ماوس',remote:'ريموت',keyboard:'كيبورد','cell phone':'موبايل',microwave:'ميكروويف',oven:'فرن',toaster:'محمصة',sink:'حوض',refrigerator:'تلاجة',book:'كتاب',clock:'ساعة',vase:'مزهرية',scissors:'مقص','teddy bear':'دبدوب','hair drier':'مجفف شعر',toothbrush:'فرشة أسنان'};
 let on=false,timer=null,det=null,fmts=null,busy=false,last='',zx=null;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -88,7 +159,7 @@ async function gtx(text,tl){
  }finally{clearTimeout(to)}
 }
 async function translate(t){
- if(AR.test(t))return{same:true};
+ if(isArabicText(t))return{same:true};
  try{const g=await gtx(t,'ar');if(g&&g.text&&g.text.trim())return{text:g.text,by:'Google'}}catch(e){}
  try{const r=await fetch('https://api.mymemory.translated.net/get?q='+encodeURIComponent(t.slice(0,480))+'&langpair=Autodetect|ar');const j=await r.json();const o=j&&j.responseData&&j.responseData.translatedText;if(o&&!/MYMEMORY WARNING|INVALID/i.test(o))return{text:o,by:'MyMemory'};return{err:'الخدمة رفضت الترجمة (حد الاستخدام المجاني)'}}catch(e){return{err:'محتاج إنترنت للترجمة'}}
 }
@@ -126,16 +197,26 @@ async function whatIs(kind){
  }catch(e){show('<div class="tr">محتاج إنترنت لتحميل نموذج التعرف أول مرة.</div><div class="row"><button class="g" id="scc">إغلاق</button></div>');$('scc').onclick=()=>card.classList.remove('show')}
 }
 async function readText(){
- show('<div class="tr">بقرأ النص...</div>');
+ show('<div class="tr">بقرأ النص... (لو أول مرة ممكن ياخد شوية)</div>');
  try{
-  let txt='';
-  if('TextDetector' in window){const td=new TextDetector();const r=await td.detect(frame());txt=r.map(x=>x.rawValue).join('\n')}
-  else{show('<div class="tr">بحمّل قارئ النص (مرة واحدة، محتاج إنترنت، حوالي 15 ميجا)...</div>');await load('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js');const r=await Tesseract.recognize(frame(),'ara+eng');txt=r.data.text}
-  txt=txt.trim();if(!txt){show('<div class="tr">مفيش نص واضح. قرّب وثبّت.</div><div class="row"><button class="g" id="scc">إغلاق</button></div>');$('scc').onclick=()=>card.classList.remove('show');return}
-  last='';await showCode({text:txt,format:'نص من الصورة'});
+  const hasTD=('TextDetector' in window);
+  if(!hasTD)show('<div class="tr">بحمّل قارئ النص (مرة واحدة، محتاج إنترنت)...</div>');
+  const base=prep(L.S.video,1500);
+  if(!base)throw new Error('no frame');
+  const ang=skewAngle(base,18,2);
+  let lines=await ocrLines(deskew(base,ang),'eng+ara',56);
+  if(!hasTD&&scoreLines(lines)<420){
+   for(const d of [ang-2,ang+2]){
+    const l2=await ocrLines(deskew(base,d),'eng+ara',56);
+    if(scoreLines(l2)>scoreLines(lines))lines=l2;
+   }
+  }
+  if(!lines.length){show('<div class="tr">مقدرتش أقرا نص واضح. قرّب الكاميرا من النص، خلي النص مضوّي مش معكوس، وثبّت إيدك.</div><div class="row"><button class="g" id="scc">إغلاق</button></div>');$('scc').onclick=()=>card.classList.remove('show');return}
+  const txt=lines.map(l=>l.t).join('\n');
+  const sc=scriptOf(txt);
+  last='';await showCode({text:txt,format:'نص من الصورة · '+(sc==='ar'?'عربي':'إنجليزي')});
  }catch(e){show('<div class="tr">قراءة النص محتاجة إنترنت أول مرة، وممكن متشتغلش على الموبايل ده.</div><div class="row"><button class="g" id="scc">إغلاق</button></div>');$('scc').onclick=()=>card.classList.remove('show')}
 }
-
 /* ---------- live camera translate (overlay) ---------- */
 const ovc=document.createElement('canvas');ovc.id='trov';
 ovc.style.cssText='position:fixed;inset:0;z-index:5;pointer-events:none;display:none;width:100%;height:100%';
@@ -144,18 +225,38 @@ const tbar=document.createElement('div');tbar.id='tbar';
 tbar.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 62px);z-index:8;display:none;gap:6px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:92vw';
 tbar.innerHTML='<button class="pill" id="tdir" style="font-size:12px;padding:7px 11px">إنجليزي ← عربي</button><button class="pill" id="tstop" style="font-size:12px;padding:7px 11px">إيقاف</button><span class="pill" id="tst" style="font-size:11px;padding:7px 11px;opacity:.9">بيقرأ...</span>';
 document.body.appendChild(tbar);
-let trOn=false,trDir='en2ar',trTimer=null,trBusy=false,trW={},trLastText='',trLastParts=null,trCanvasW=1,trCanvasH=1;
+let trAngle=0,trOn=false,trDir='en2ar',trTimer=null,trBusy=false,trW={},trPrev=new Set(),trDrawn=new Set(),trCache={},trCanvasW=1,trCanvasH=1;
 function trSt(t){const e=$('tst');if(e)e.textContent=t}
 async function ensureTess(lang){
  if(trW[lang])return trW[lang];
  if(!window.Tesseract)await load('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js');
  const w=await Tesseract.createWorker(lang);trW[lang]=w;return w;
 }
-async function ocrLines(c,lang){
- if('TextDetector' in window){try{const td=new TextDetector();const r=await td.detect(c);
-  return r.filter(x=>x.rawValue&&x.rawValue.trim().length>1).map(x=>({t:x.rawValue.trim(),box:{x0:x.boundingBox.x,y0:x.boundingBox.y,x1:x.boundingBox.x+x.boundingBox.width,y1:x.boundingBox.y+x.boundingBox.height}}))}catch(e){return[]}}
+async function ocrLines(c,lang,minConf){
+ const mc=minConf||62;
+ if('TextDetector' in window){
+  try{const td=new TextDetector();const r=await td.detect(c);
+   return r.map(x=>({t:(x.rawValue||'').replace(/\s+/g,' ').trim(),box:{x0:x.boundingBox.x,y0:x.boundingBox.y,x1:x.boundingBox.x+x.boundingBox.width,y1:x.boundingBox.y+x.boundingBox.height},c:99}))
+    .filter(o=>o.t&&!junk(o.t)).slice(0,16)}catch(e){return[]}
+ }
  const w=await ensureTess(lang);const r=await w.recognize(c);
- return (r.data.lines||[]).filter(l=>l.confidence>=45&&l.text.trim().length>1).map(l=>({t:l.text.trim(),box:l.bbox}));
+ const out=[];
+ for(const l of (r.data.lines||[])){
+  const t=(l.text||'').replace(/\s+/g,' ').trim();
+  if(!t||junk(t))continue;
+  let conf=l.confidence||0;
+  const ws=(l.words||[]).filter(w=>w.text&&w.text.trim());
+  if(ws.length){
+   conf=ws.reduce((a,w)=>a+(w.confidence||0),0)/ws.length;
+   if(!ws.some(w=>/[A-Za-z\u0600-\u06FF]{3,}/.test(w.text)&&w.confidence>=65))continue;
+  }
+  if(conf<mc)continue;
+  out.push({t,box:l.bbox,c:conf});
+ }
+ out.sort((a,b)=>b.c-a.c);
+ const keep=out.slice(0,16);
+ keep.sort((a,b)=>(a.box.y0-b.box.y0)||(a.box.x0-b.box.x0));
+ return keep;
 }
 function drawTr(items){
  const v=L.S.video;if(!v)return;const vw=v.videoWidth||1,vh=v.videoHeight||1;
@@ -166,23 +267,28 @@ function drawTr(items){
  ovc.width=Math.round(innerWidth*dpr);ovc.height=Math.round(innerHeight*dpr);
  const x=ovc.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,innerWidth,innerHeight);
  const dz=Math.max(1,L.S.dz||1),f=1/dz,mir=L.S.facing==='user';
+ const ang=(trAngle||0)*Math.PI/180,ca=Math.cos(-ang),sa=Math.sin(-ang),hcx=trCanvasW/2,hcy=trCanvasH/2;
+ const inv=(px,py)=>{const dx=px-hcx,dy=py-hcy;return[hcx+dx*ca-dy*sa,hcy+dx*sa+dy*ca]};
  for(const it of items){
   if(!it.t)continue;
   const b=it.box;
-  let a0=(b.x0/trCanvasW-(1-f)/2)*dz,a1=(b.x1/trCanvasW-(1-f)/2)*dz;
-  const c0=(b.y0/trCanvasH-(1-f)/2)*dz,c1=(b.y1/trCanvasH-(1-f)/2)*dz;
+  const p0=inv(b.x0,b.y0),p1=inv(b.x1,b.y1);
+  const rx0=Math.min(p0[0],p1[0]),rx1=Math.max(p0[0],p1[0]),ry0=Math.min(p0[1],p1[1]),ry1=Math.max(p0[1],p1[1]);
+  let a0=(rx0/trCanvasW-(1-f)/2)*dz,a1=(rx1/trCanvasW-(1-f)/2)*dz;
+  const c0=(ry0/trCanvasH-(1-f)/2)*dz,c1=(ry1/trCanvasH-(1-f)/2)*dz;
   if(mir){const t=1-a0;a0=1-a1;a1=t}
   let X0=ox+a0*dw,X1=ox+a1*dw,Y0=oy+c0*dh,Y1=oy+c1*dh;
   if(X1<X0){const t=X0;X0=X1;X1=t}
   if(X0<-40||X1>innerWidth+40||Y1<0||Y0>innerHeight)continue;
   const bw=Math.max(28,X1-X0),bh=Math.max(14,Y1-Y0);
-  let fs=Math.max(11,Math.min(30,bh*.8));
+  const hLine=Math.max(8,Math.abs(b.y1-b.y0)*(dh/trCanvasH)*dz);
+  let fs=Math.max(10,Math.min(26,hLine*.95));
   const F=z=>'700 '+z.toFixed(1)+'px system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif';
   x.font=F(fs);
   let tw=x.measureText(it.t).width;
   if(tw>bw*1.18&&tw>0){fs=Math.max(9,fs*(bw*1.18/tw));x.font=F(fs);tw=x.measureText(it.t).width}
   const padX=7,padY=Math.max(3,fs*.2);
-  const boxW=Math.min(innerWidth-10,tw+padX*2),boxH=Math.max(fs+padY*2,bh*.94);
+  const boxW=Math.min(innerWidth-10,tw+padX*2),boxH=Math.min(hLine*1.25,Math.max(fs+padY*2,hLine));
   const bx=Math.max(5,Math.min(innerWidth-boxW-5,X0));
   const by=Math.max(5,Math.min(innerHeight-boxH-5,Y0+bh/2-boxH/2));
   x.save();x.beginPath();
@@ -199,39 +305,45 @@ async function trTick(){
  if(!trOn||trBusy)return;if(L.S.busy)return;
  trBusy=true;
  try{
-  const c=frame();if(!c)return;
+  const base=prep(L.S.video,1400);
+  if(!base)return;
+  trAngle=skewAngle(base,16,2);
+  const c=deskew(base,trAngle);
   trCanvasW=c.width;trCanvasH=c.height;
   const lang=trDir==='en2ar'?'eng':'ara';
-  if(!window.__trTold){window.__trTold=1;trSt('بحمّل قارئ النص (مرة واحدة)...')}
-  const lines=await ocrLines(c,lang);
+  const lines=await ocrLines(c,lang,57);
   if(!trOn){trBusy=false;return}
-  if(!lines.length){drawTr([]);trSt('مفيش نص واضح · قرّب الكاميرا');trBusy=false;return}
-  const joined=lines.map(l=>l.t).join('\n');
-  let parts=null;
-  if(joined===trLastText&&trLastParts)parts=trLastParts;
-  else{
-   const tl=trDir==='en2ar'?'ar':'en';
+  if(!lines.length){drawTr([]);trDrawn=new Set();trPrev=new Set();trSt('مفيش نص واضح · قرّب الكاميرا من النص');trBusy=false;return}
+  const cur=new Set(lines.map(l=>l.t));
+  const showLines=lines.filter(l=>trPrev.has(l.t)||trDrawn.has(l.t));
+  trPrev=cur;
+  if(!showLines.length){trSt('بيثبّت النص...');trBusy=false;return}
+  const tl=trDir==='en2ar'?'ar':'en';
+  const joined=showLines.map(l=>l.t).join('\n');
+  let parts=trCache[trDir+'|'+joined];
+  if(!parts){
    const res=await gtx(joined,tl);
    parts=res.text.split('\n').map(s=>s.trim());
-   if(parts.length!==lines.length)parts=null;
-   trLastText=joined;trLastParts=parts;
+   if(parts.length!==showLines.length)parts=[res.text.trim()];
+   trCache[trDir+'|'+joined]=parts;
+   const keys=Object.keys(trCache);if(keys.length>120)keys.slice(0,60).forEach(k=>delete trCache[k]);
   }
-  const items=lines.map((l,i)=>({box:l.box,t:parts?(parts[i]||''):''}));
-  if(!parts&&items.length)items[0].t=(trLastParts||[]).length?'':joined;
-  if(!parts){const tl=trDir==='en2ar'?'ar':'en';const res=await gtx(joined,tl);items[0].t=res.text.trim();items.length=1}
+  const items=showLines.map((l,i)=>({box:l.box,t:(parts[i]||'').trim()}));
   drawTr(items);
+  trDrawn=new Set(showLines.map(l=>l.t));
   trSt('ترجمة مباشرة · '+(trDir==='en2ar'?'إنجليزي ← عربي':'عربي ← إنجليزي'));
  }catch(e){trSt('الترجمة محتاجة إنترنت')}
  trBusy=false;
 }
 function trStop(){
- trOn=false;clearInterval(trTimer);trTimer=null;
+ trOn=false;trAngle=0;clearInterval(trTimer);trTimer=null;
  ovc.style.display='none';tbar.style.display='none';
  const x=ovc.getContext('2d');x&&x.clearRect(0,0,ovc.width,ovc.height);
- trLastText='';trLastParts=null;
+ trPrev=new Set();trDrawn=new Set();
 }
 function trStart(){
  trOn=true;ovc.style.display='block';tbar.style.display='flex';card.classList.remove('show');last='';
+ trPrev=new Set();trDrawn=new Set();
  trSt('بحمّل قارئ النص (مرة واحدة)...');
  trTick();clearInterval(trTimer);trTimer=setInterval(trTick,1500);
 }
@@ -242,5 +354,5 @@ const bTr=mk('ترجم مباشر',()=>{if(trOn)trStop();else trStart()});
 $('tdir').onclick=()=>{trDir=trDir==='en2ar'?'ar2en':'en2ar';$('tdir').textContent=trDir==='en2ar'?'إنجليزي ← عربي':'عربي ← إنجليزي';trLastText='';trLastParts=null;trTick()};
 $('tstop').onclick=()=>trStop();
 btn.onclick=()=>{on=!on;btn.classList.toggle('on',on);bWhat.style.display=bTxt.style.display=bTr.style.display=on?'':'none';last='';if(on){ensureDetector();timer=setInterval(tick,700);show('<div class="tr">وجّه الكاميرا على QR أو باركود، أو اضغط "ما هذا؟" / "اقرأ نص".</div>')}else{clearInterval(timer);card.classList.remove('show');trStop()}};
-window.LS={classify,lookup,translate,readCodes,tick,ensureDetector,trStart,trStop,trTick,gtx};
+window.LS={classify,lookup,translate,readCodes,tick,ensureDetector,trStart,trStop,trTick,gtx,ocrLines,prep,skewAngle,deskew,junk,scriptOf};
 })();

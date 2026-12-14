@@ -424,7 +424,7 @@ async function fuse(){
 }
 async function shoot(){
  if(S.busy)return;
- if(!camReady()){msg(CAMERR,3200);return}
+ if(!camReady()){const ph=$('ph');if(ph&&ph.style.display!=='none'&&ph.textContent){try{ph.animate([{opacity:.3},{opacity:1}],{duration:520})}catch(e){}}else msg(CAMERR,3200);return}
  if(S.mode==='video'){return toggleRec()}
  const quick=S.mode==='photo';if(quick)flash();S.busy=true;$('shot').style.opacity=.5;const T0=performance.now();
  try{

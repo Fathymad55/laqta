@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://fathymad55.github.io/laqta/sitemap.xml

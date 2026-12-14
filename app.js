@@ -330,7 +330,10 @@ function loopBody(){
 }
 /* ---------- capture ---------- */
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-function grab(){const v=S.video,c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);return c}
+const CAMERR='الكاميرا مش متاحة. اسمح بالوصول للكاميرا من إعدادات المتصفح وجرّب تاني';
+function camReady(){try{const v=S.video;return !!(v&&v.videoWidth>0&&v.videoHeight>0&&v.readyState>=2)}catch(e){return false}}
+function camFail(e){throw Object.assign(new Error('CAM'),{code:'CAM',cause:e})}
+function grab(){if(!camReady())camFail();const v=S.video,c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;if(!c.width||!c.height)camFail();c.getContext('2d').drawImage(v,0,0);return c}
 async function process(src,sw,sh,mode){
  // src: canvas/bitmap; outputs jpeg blob using full pipeline
  if(!pipe2){pipe2=new Pipe(off)}
@@ -406,6 +409,7 @@ async function nightStack(n,gap){
  x.globalAlpha=1;S.stats.nightShifts=shifts.length;return c;
 }
 async function fuse(){
+ if(!camReady())camFail();
  const v=S.video,w=v.videoWidth,h=v.videoHeight;const cap=S.cap||{};const ec=cap.exposureCompensation;
  const shots=[];const evs=ec?[ec.min*.6,0,ec.max*.6]:[0,0,0];
  for(let i=0;i<3;i++){
@@ -420,6 +424,7 @@ async function fuse(){
 }
 async function shoot(){
  if(S.busy)return;
+ if(!camReady()){msg(CAMERR,3200);return}
  if(S.mode==='video'){return toggleRec()}
  const quick=S.mode==='photo';if(quick)flash();S.busy=true;$('shot').style.opacity=.5;const T0=performance.now();
  try{
@@ -448,12 +453,13 @@ async function shoot(){
   const where=await saveToDevice(blob,'laqta-'+rec.id+'.jpg');
   rec.saved=where?1:0;if(!where)rec.unsaved=1;await patchItem(rec);S.stats.saved=where||'none';
   msg(where==='gallery'?'اتحفظت في المعرض ✓':where==='download'?'اتنزلت في التنزيلات ✓':'مقدرتش أحفظ - الصورة موجودة في استوديو التطبيق',where?1600:3500);
- }catch(e){msg('حصلت مشكلة: '+e.message,3000);S.stats.err=String(e)}
+ }catch(e){const raw=String(e&&e.message||e);const cam=(e&&e.code==='CAM')||/source width|width or height of 0|INVALID_STATE|NotAllowed|Permission|drawImage|getImageData|toBlob|no webgl/i.test(raw);msg(cam?CAMERR:'حصلت مشكلة أثناء التصوير — جرّب تاني',3200);S.stats.err=raw}
  S.busy=false;$('shot').style.opacity=1;
 }
 function flash(){const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;background:#fff;z-index:20;opacity:.7;transition:opacity .3s';document.body.appendChild(d);requestAnimationFrame(()=>d.style.opacity=0);setTimeout(()=>d.remove(),400)}
 /* ---------- video ---------- */
 async function toggleRec(){
+ if(!camReady()){msg(CAMERR,3200);return}
  if(S.rec){S.rec.stop();return}
  const cs=view.captureStream(30);
  let mime=['video/mp4;codecs=avc1','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m));
@@ -572,7 +578,7 @@ $('cStab').onchange=e=>{S.stab=e.target.checked};$('cAlign').onchange=e=>{S.alig
   }catch(e){busy=false;console.error('thumb',e.message)}}
  setTimeout(thumbs,2500);setInterval(thumbs,12000);
  // cinematic bars + scan stay in column
- const bc=document.createElement('button');bc.className='pill';bc.textContent='🎬 2.35:1';bc.onclick=()=>{LK.cine=!LK.cine;bc.classList.toggle('on',LK.cine);if(LK.cine&&LK.idx===0){const k=LOOKS.findIndex(x=>x.n==='سينمائي 5');st.querySelectorAll('.fb')[k].click()}};md.appendChild(bc);
+ const bc=document.createElement('button');bc.className='pill';bc.textContent='🎬 16:9';bc.onclick=()=>{LK.cine=!LK.cine;bc.classList.toggle('on',LK.cine);bc.textContent=LK.cine?'🎬 2.35:1':'🎬 16:9';if(!S.video||!S.video.videoWidth){msg(LK.cine?'النسبة اتظبطت على 2.35:1 — هتشوفها أول ما الكاميرا تشتغل':'رجعنا لنسبة 16:9 — شغّل الكاميرا عشان تشوف الفرق',2600)}else if(LK.cine&&LK.idx===0){try{const k=LOOKS.findIndex(x=>x.n==='سينمائي 5');if(k>=0)st.querySelectorAll('.fb')[k].click()}catch(e){}}};md.appendChild(bc);
  window.L2={LK};
 })();
 
@@ -591,7 +597,7 @@ $('cStab').onchange=e=>{S.stab=e.target.checked};$('cAlign').onchange=e=>{S.alig
 })();
 
 ;(function(){
- async function burstBest(n){const v=S.video,w=v.videoWidth,h=v.videoHeight;let best=null,bs=-1;const t=document.createElement('canvas');t.width=160;t.height=90;const tx=t.getContext('2d',{willReadFrequently:true});
+ async function burstBest(n){if(!camReady())camFail();const v=S.video,w=v.videoWidth,h=v.videoHeight;let best=null,bs=-1;const t=document.createElement('canvas');t.width=160;t.height=90;const tx=t.getContext('2d',{willReadFrequently:true});
   for(let i=0;i<n;i++){
    await new Promise(r=>{if(v.requestVideoFrameCallback)v.requestVideoFrameCallback(()=>r());else setTimeout(r,25)});
    const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(v,0,0);

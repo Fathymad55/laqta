@@ -100,6 +100,9 @@ button{font-family:inherit;-webkit-font-smoothing:antialiased}
 #shot:active{transform:scale(.9,.85) translateY(5px);box-shadow:0 3px 8px #000a,0 0 0 4px #0006,inset 0 8px 16px #0008}
 .pill,.z,.ib,#shot,button.t{transition:transform .28s cubic-bezier(.34,1.9,.5,1),box-shadow .2s,background-color .25s,border-radius .3s}
 .pill.on,.z.on{transform:translateY(-2px) scale(1.05)}
+.xl-links{position:fixed;left:0;right:0;bottom:7px;display:flex;gap:10px;justify-content:center;align-items:center;font-size:10.5px;z-index:6;pointer-events:auto;opacity:.6}
+.xl-links a{color:#fff;text-decoration:none;border-bottom:1px dotted #ffffff66}
+.xl-links a:active{opacity:.6}
 </style><style>
 #col{position:fixed;right:8px;top:calc(env(safe-area-inset-top) + 64px);bottom:150px;width:78px;display:flex;flex-direction:column;align-items:stretch;gap:8px;overflow-y:auto;overflow-x:hidden;z-index:6;padding:4px 2px;scrollbar-width:none;overscroll-behavior:contain}
 #col::-webkit-scrollbar{display:none}
@@ -173,4 +176,5 @@ button{font-family:inherit;-webkit-font-smoothing:antialiased}
 </div>
 <div id="gal"><div class="top"><button class="pill" id="gClose">رجوع</button><span class="pill">المعرض</span><span></span></div><div class="g" id="gg"></div></div>
 <div id="big"><div class="c" id="bc"></div><div class="r"><button class="t" id="bSave">حفظ المحسّنة</button><button class="t g2" id="bSaveO">حفظ الأصلية</button><button class="t g2" id="bOrig">عرض الأصلية</button><button class="t g2" id="bShare">مشاركة</button><button class="t g2" id="bDel">حذف</button><button class="t g2" id="bBack">إغلاق</button></div></div>
-<script src="app.js"></script></body></html>
+<script src="app.js"></script><div class="xl-links" aria-label="تطبيقات تانية"><a href="https://fathymad55.github.io/goby-mon/">Goby mon — محرر فيديو</a><span>·</span><a href="https://fathymad55.github.io/aluminum-catalog/">كتالوج إكسسوارات الألومنيوم</a></div>
+</body></html>

@@ -2,7 +2,22 @@
 <html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#0b0b0f"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg">
-<title>لقطة</title>
+<title>لقطة — كاميرا سريعة بترجمة فورية ومسح مستندات</title>
+<meta name="description" content="لقطة كاميرا ويب سريعة: تصحيح ألوان تلقائي، وضع ليلي، ترجمة فورية على الشاشة، مسح باركود، ومسح مستندات لـ PDF وWord وExcel — كلها على الجهاز من غير رفع صورك.">
+<meta name="robots" content="index,follow">
+<link rel="canonical" href="https://fathymad55.github.io/laqta/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="لقطة">
+<meta property="og:locale" content="ar_EG">
+<meta property="og:title" content="لقطة — كاميرا سريعة بترجمة فورية ومسح مستندات">
+<meta property="og:description" content="كاميرا ويب سريعة: تصحيح ألوان تلقائي، وضع ليلي، ترجمة فورية، مسح باركود ومستندات لـ PDF وWord وExcel.">
+<meta property="og:url" content="https://fathymad55.github.io/laqta/">
+<meta property="og:image" content="https://fathymad55.github.io/laqta/shot1.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="لقطة — كاميرا سريعة بترجمة فورية ومسح مستندات">
+<meta name="twitter:description" content="كاميرا ويب سريعة: تصحيح ألوان تلقائي، وضع ليلي، ترجمة فورية، مسح باركود ومستندات.">
+<meta name="twitter:image" content="https://fathymad55.github.io/laqta/shot1.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"لقطة","alternateName":"Laqta","url":"https://fathymad55.github.io/laqta/","applicationCategory":"MultimediaApplication","operatingSystem":"Android, iOS, Windows, macOS, Linux","browserRequirements":"محتاج متصفح حديث وكاميرا","inLanguage":"ar","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"EGP"},"description":"كاميرا ويب سريعة: تصحيح ألوان تلقائي، وضع ليلي، ترجمة فورية على الشاشة، مسح باركود، ومسح مستندات لـ PDF وWord وExcel على الجهاز."}</script>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:#0b0b0f;color:#fff;font-family:system-ui,"Segoe UI",Tahoma,sans-serif;overflow:hidden;touch-action:none}
@@ -136,6 +151,7 @@ button{font-family:inherit;-webkit-font-smoothing:antialiased}
 .mb i.t{font-size:11px;font-weight:700}
 </style>
 </head><body>
+<h1 class="sr-only" style="position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0">لقطة — كاميرا سريعة بترجمة فورية ومسح مستندات</h1>
 <div id="stage"><canvas id="view"></canvas></div>
 <div id="grid" style="position:fixed;inset:0;z-index:3;pointer-events:none;display:none;background:linear-gradient(#fff4,#fff4) 33.3% 0/1px 100% no-repeat,linear-gradient(#fff4,#fff4) 66.6% 0/1px 100% no-repeat,linear-gradient(#fff4,#fff4) 0 33.3%/100% 1px no-repeat,linear-gradient(#fff4,#fff4) 0 66.6%/100% 1px no-repeat"></div><div id="ph"></div><div id="rt">●</div>
 <div class="top"><button class="pill" id="bAuto">تلقائي ✓</button><span class="pill" id="info">لقطة</span><button class="pill" id="bSet">ضبط</button></div>
@@ -153,7 +169,7 @@ button{font-family:inherit;-webkit-font-smoothing:antialiased}
 </div>
 <div class="bar">
  <div id="col"><div class="zoomrow" id="zr"></div><div class="modes" id="modes"></div></div>
- <div class="shutrow"><button class="ib" id="bGal"><img id="thumb"><span id="gi">🖼</span></button><button id="shot" aria-label="التقاط"></button><button class="ib" id="bFlip">⟲</button></div>
+ <div class="shutrow"><button class="ib" id="bGal"><img id="thumb" alt="آخر صورة اتصوّرت"><span id="gi">🖼</span></button><button id="shot" aria-label="التقاط"></button><button class="ib" id="bFlip">⟲</button></div>
 </div>
 <div id="gal"><div class="top"><button class="pill" id="gClose">رجوع</button><span class="pill">المعرض</span><span></span></div><div class="g" id="gg"></div></div>
 <div id="big"><div class="c" id="bc"></div><div class="r"><button class="t" id="bSave">حفظ المحسّنة</button><button class="t g2" id="bSaveO">حفظ الأصلية</button><button class="t g2" id="bOrig">عرض الأصلية</button><button class="t g2" id="bShare">مشاركة</button><button class="t g2" id="bDel">حذف</button><button class="t g2" id="bBack">إغلاق</button></div></div>
